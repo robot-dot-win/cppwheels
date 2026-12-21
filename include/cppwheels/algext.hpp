@@ -1,25 +1,14 @@
-//  Algorithm library extentions.
+//  Algorithm library extensions.
 //
 //  Copyright (C) 2025, Martin Young <martin_young@live.cn>
 //
-//  This program is free software: you can redistribute it and/or modify
-//  it under the terms of the GNU General Public License as published by
-//  the Free Software Foundation, either version 3 of the License, or
-//  any later version.
-//
-//  This program is distributed in the hope that it will be useful,
-//  but WITHOUT ANY WARRANTY; without even the implied warranty of
-//  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-//  GNU General Public License for more details.
-//
-//  You should have received a copy of the GNU General Public License
-//  along with this program. If not, see <https://www.gnu.org/licenses/>.
+//  SPDX-License-Identifier: MIT
 //------------------------------------------------------------------------
 
-// inContainer      - to judge if an element in a container
-// subContainer     - to subtract the elements(or its keys) from one container contained in another (Difference or Except)
-// uniContainer     - to add  all elements in   one container into another (union)
-// mvtoContainer    - to move all elements from one container into another
+// inContainer      - test whether an element is present in a container
+// subContainer     - remove the elements (or their keys) of one container contained in another (difference/except)
+// uniContainer     - add all elements of one container into another (union)
+// mvtoContainer    - move all elements from one container into another
 
 #pragma once
 
@@ -38,10 +27,9 @@
 #include <ranges>
 #include <utility>
 
-// ==================== Concepts ====================
+namespace cppwheels {
 
-#ifndef QQ_CONCEPT_Containers
-#define QQ_CONCEPT_Containers
+// ==================== Concepts ====================
 
 template <typename Container>
 concept SequentialContainer
@@ -69,12 +57,12 @@ concept AssociativeContainer = OrderedAssociativeContainer<Container> || Unorder
 template <typename Container>
 concept ForwardListContainer = std::is_same_v<std::decay_t<Container>, std::forward_list<typename Container::value_type>>;
 
-// ==================== Type Traits (for key extraction) ====================
+// ==================== Type traits (for key extraction) ====================
 
 template <typename Container>
 struct container_key { using type = typename Container::value_type; };
 
-// Specializations for key-value containers
+// Specializations for key-value containers.
 template <typename Key, typename T, typename... Args>
 struct container_key<std::map<Key, T, Args...>> { using type = Key; };
 template <typename Key, typename T, typename... Args>
@@ -84,7 +72,7 @@ struct container_key<std::unordered_map<Key, T, Args...>> { using type = Key; };
 template <typename Key, typename T, typename... Args>
 struct container_key<std::unordered_multimap<Key, T, Args...>> { using type = Key; };
 
-// Specializations for set containers
+// Specializations for set containers.
 template <typename Key, typename... Args>
 struct container_key<std::set<Key, Args...>> { using type = Key; };
 template <typename Key, typename... Args>
@@ -103,7 +91,7 @@ struct key_extractor {
     static const auto& get(const typename Container::value_type& elem) { return elem; }
 };
 
-// Specializations for map-like containers
+// Specializations for map-like containers.
 template <typename Key, typename T, typename... Args>
 struct key_extractor<std::map<Key, T, Args...>> {
     static const Key& get(const typename std::map<Key, T, Args...>::value_type& elem) { return elem.first; }
@@ -121,63 +109,61 @@ struct key_extractor<std::unordered_multimap<Key, T, Args...>> {
     static const Key& get(const typename std::unordered_multimap<Key, T, Args...>::value_type& elem) { return elem.first; }
 };
 
-// Concept to check if a type has a nested ::value_type
+// Test whether a type exposes a nested ::value_type.
 template <typename C>
 concept HasValueType = requires { typename C::value_type; };
 
-// Concept to check if a container is clearable (has a clear() method)
+// Test whether a container can be cleared.
 template <typename C>
 concept Clearable = requires(C& c) { c.clear(); };
 
-// Concept to check if ContainerA can have elements inserted/pushed_back (movably)
+// Test whether a container accepts elements via push_back or insert (movably).
 template <typename C, typename ElementType = typename C::value_type>
 concept MovableElementSink =
     requires(C& c, ElementType&& e) { c.push_back(std::move(e)); } ||
     requires(C& c, ElementType&& e) { c.insert(std::move(e)); };
 
-// Concept to check if ContainerA has a reserve() method and a size() method
+// Test whether a container exposes reserve() and size().
 template <typename C>
 concept Reservable = requires(C& c, typename C::size_type n) {
     { c.reserve(n) };
     { c.size() } -> std::convertible_to<typename C::size_type>;
 };
 
-// Concept to check if the container can have elements inserted/pushed_back by copying
+// Test whether a container accepts elements via push_back or insert (by copy).
 template <typename C, typename ElementType = typename C::value_type>
 concept CopyableElementSink =
-    requires(C& c, const ElementType& e) { c.push_back(e); } || // For vector-like containers, taking const ref
-    requires(C& c, const ElementType& e) { c.insert(e); };   // For set-like containers, taking const ref
+    requires(C& c, const ElementType& e) { c.push_back(e); } ||
+    requires(C& c, const ElementType& e) { c.insert(e); };
 
-// Concept to check if ContainerB supports node extraction (C++17 feature)
+// Test whether a container supports C++17 node extraction.
 template<typename ContainerB_t>
 concept ExtractSupportingContainer =
     requires(ContainerB_t& cb) {
-        typename ContainerB_t::node_type; // Has a node_type
-        { cb.extract(cb.begin()) } -> std::same_as<typename ContainerB_t::node_type>; // extract(iterator) returns node_type
+        typename ContainerB_t::node_type;
+        { cb.extract(cb.begin()) } -> std::same_as<typename ContainerB_t::node_type>;
     } &&
-    requires(typename ContainerB_t::node_type& nh) { // node_type properties
-        { std::move(nh.value()) }; // Can get a (movable) value
-        { !nh.empty() } -> std::convertible_to<bool>; // Can check if empty
+    requires(typename ContainerB_t::node_type& nh) {
+        { std::move(nh.value()) };
+        { !nh.empty() } -> std::convertible_to<bool>;
     };
 
-// ==================== Cost Calculation ====================
+// ==================== Cost calculation ====================
 template <typename Container>
-constexpr double lookup_cost_per_element(size_t container_size) {
+constexpr double lookup_cost_per_element(std::size_t container_size) {
     if constexpr (SequentialContainer<Container>) {
-        return container_size; // O(n) linear search
+        return static_cast<double>(container_size); // O(n) linear search
     } else if constexpr (OrderedAssociativeContainer<Container>) {
-        return std::log2(container_size + 1); // O(log n)
+        return std::log2(static_cast<double>(container_size) + 1.0); // O(log n)
     } else if constexpr (UnorderedAssociativeContainer<Container>) {
         return 1.0; // O(1) hash lookup
     } else {
-        return container_size; // Default to linear for unknown types
+        return static_cast<double>(container_size); // default to linear for unknown types
     }
 }
 
-#endif // QQ_CONCEPT_Containers
-
 //------------------------------------------------------------------------------------------------
-// Since C++ 20, most container types have contains(), and all container types have find().
+// Since C++20 most container types provide contains(), and all provide find().
 template <typename Container, typename Element>
 inline bool inContainer(const Container& c, const Element& e) {
     if constexpr (requires { c.contains(e); }) return c.contains(e);
@@ -185,10 +171,11 @@ inline bool inContainer(const Container& c, const Element& e) {
 }
 
 //------------------------------------------------------------------------------------------------
-// subContainer - to subtract the elements(or its keys) from A contained in B (Difference or Except)
+// subContainer - subtract the elements (or their keys) of A that are contained in B.
 //
 // Supported container types:
-//      vector, list, forward_list,map, multimap, set, multiset,unordered_map, unordered_multimap, unordered_set, unordered_multiset
+//      vector, list, forward_list, map, multimap, set, multiset,
+//      unordered_map, unordered_multimap, unordered_set, unordered_multiset
 //
 template <typename ContainerA, typename ContainerB>
 ContainerA& subContainer(ContainerA& a, const ContainerB& b) {
@@ -196,26 +183,25 @@ ContainerA& subContainer(ContainerA& a, const ContainerB& b) {
     static_assert(std::is_same_v<KeyType, container_key_t<ContainerB>>,
                   "Container key types must be compatible");
 
-    const size_t a_size = std::distance(a.begin(), a.end());
-    const size_t b_size = std::distance(b.begin(), b.end());
+    const std::size_t a_size = std::distance(a.begin(), a.end());
+    const std::size_t b_size = std::distance(b.begin(), b.end());
 
-    // Calculate potential strategy costs
+    // Calculate the potential strategy costs.
     enum Strategy { ScanA, HashB, ScanB };
     std::optional<double> costs[3];
 
-    // Common cost for ScanA and ScanB
     const double scan_a_cost = a_size * lookup_cost_per_element<ContainerB>(b_size);
     const double scan_b_cost = b_size * lookup_cost_per_element<ContainerA>(a_size);
 
     costs[ScanA] = scan_a_cost;
     costs[ScanB] = scan_b_cost;
 
-    // HashB strategy only valid for sequential containers
+    // HashB is only valid when B is a sequential container.
     if constexpr (SequentialContainer<ContainerB>) {
-        costs[HashB] = b_size + a_size; // O(B) build + O(A) scan
+        costs[HashB] = static_cast<double>(b_size + a_size); // O(B) build + O(A) scan
     }
 
-    // Find minimal cost strategy
+    // Select the cheapest strategy.
     Strategy best_strategy = ScanA;
     double min_cost = scan_a_cost;
 
@@ -225,10 +211,10 @@ ContainerA& subContainer(ContainerA& a, const ContainerB& b) {
             best_strategy = static_cast<Strategy>(i);
         }
 
-    // Execute selected strategy
+    // Execute the selected strategy.
     switch (best_strategy) {
     case ScanA: {
-        // Scan A and remove elements existing in B
+        // Scan A and remove elements present in B.
         auto predicate = [&](const auto& elem) {
             const KeyType& key = key_extractor<ContainerA>::get(elem);
             if constexpr (AssociativeContainer<ContainerB>)
@@ -244,20 +230,19 @@ ContainerA& subContainer(ContainerA& a, const ContainerB& b) {
                 auto curr = a.begin();
                 while (curr != a.end())
                     if (predicate(*curr))  curr = a.erase_after(prev);
-                    else prev = curr++;
+                    else { prev = curr; ++curr; }
             } else
                 a.erase(std::remove_if(a.begin(), a.end(), predicate), a.end());
         else
             for (auto it = a.begin(); it != a.end(); )
-                if (predicate(*it)) it = a.erase(it); else ++it;
+                if (predicate(it)) it = a.erase(it); else ++it;
         break; }
     case HashB: {
-        // Build hash set from B
+        // Build a hash set from B and remove matching elements from A.
         std::unordered_set<KeyType> b_keys;
         for (const auto& elem : b)
             b_keys.insert(key_extractor<ContainerB>::get(elem));
 
-        // Remove elements from A using hash set
         auto predicate = [&](const auto& elem) {
             return b_keys.contains(key_extractor<ContainerA>::get(elem));
         };
@@ -273,10 +258,10 @@ ContainerA& subContainer(ContainerA& a, const ContainerB& b) {
                 a.erase(std::remove_if(a.begin(), a.end(), predicate), a.end());
         else
             for (auto it = a.begin(); it != a.end(); )
-                if (predicate(*it)) it = a.erase(it); else ++it;
+                if (predicate(it)) it = a.erase(it); else ++it;
         break; }
     case ScanB: {
-        // Scan B and erase from A
+        // Scan B and erase matching elements from A.
         for (const auto& elem : b) {
             const KeyType& key = key_extractor<ContainerB>::get(elem);
             if constexpr (AssociativeContainer<ContainerA>)
@@ -287,7 +272,7 @@ ContainerA& subContainer(ContainerA& a, const ContainerB& b) {
                     auto curr = a.begin();
                     while (curr != a.end())
                         if (key_extractor<ContainerA>::get(*curr) == key) curr = a.erase_after(prev);
-                        else prev = curr++;
+                        else { prev = curr; ++curr; }
                 } else
                     a.erase(std::remove_if(a.begin(), a.end(),
                                            [&](const auto& e) { return key_extractor<ContainerA>::get(e) == key; }),
@@ -300,10 +285,10 @@ ContainerA& subContainer(ContainerA& a, const ContainerB& b) {
 }
 
 //------------------------------------------------------------------------------------------------
-// mvtoContainer - to move all elements from container B into A
+// mvtoContainer - move all elements of container B into A.
 //
 // Supported container types:
-//      std::vector，std::set，std::multiset，std::unordered_set，std::unordered_multiset，std::map，std::multimap
+//      vector, set, multiset, unordered_set, unordered_multiset, map, multimap
 //
 template <typename ContainerA,typename ContainerB>
 requires HasValueType<ContainerA> &&
@@ -322,25 +307,24 @@ ContainerA& mvtoContainer(ContainerA& a, ContainerB& b)
         if (!std::ranges::empty(b)) a.reserve(a.size() + std::ranges::size(b));
 
     if constexpr (ExtractSupportingContainer<ContainerB>) {
-        // ContainerB is a node-based container (e.g., std::set, std::map, etc.)
+        // B is a node-based container (set, map, etc.).
         while (!b.empty()) {
-            typename ContainerB::node_type node_handle = b.extract(b.begin()); // Removes from b, gives ownership
+            typename ContainerB::node_type node_handle = b.extract(b.begin());
             if (!node_handle.empty()) {
-                // Try to insert the node_handle directly if A is a compatible node-based container.
-                // This is the most efficient path for map-to-map, set-to-set, etc.
+                // Insert the node directly when the containers are compatible;
+                // the most efficient path for map-to-map / set-to-set.
                 if constexpr (requires(ContainerA& ca, typename ContainerB::node_type&& nh_from_b) { ca.insert(std::move(nh_from_b)); })
                     a.insert(std::move(node_handle));
-                // Else, extract the value from the node and insert/push_back that.
+                // Otherwise extract the value and push/insert it.
                 else if constexpr (requires(ContainerA& ca, typename ContainerA::value_type&& val) { ca.push_back(std::move(val)); })
                     a.push_back(std::move(node_handle.value()));
                 else if constexpr (requires(ContainerA& ca, typename ContainerA::value_type&& val) { ca.insert(std::move(val)); })
                     a.insert(std::move(node_handle.value()));
-                // One of the above insert/push_back must be true due to the MovableElementSink constraint on ContainerA for its value_type
             }
         }
     } else {
-        // ContainerB is likely a sequence container (e.g., std::vector) or does not support extract.
-        // Elements are moved one by one.
+        // B is a sequence container or does not support node extraction;
+        // move the elements one by one.
         if constexpr (requires(ContainerA& ca, typename ContainerA::value_type&& val) { ca.push_back(std::move(val)); }) {
             for (auto&& elem : b) a.push_back(std::move(elem));
         } else if constexpr (requires(ContainerA& ca, typename ContainerA::value_type&& val) { ca.insert(std::move(val)); }) {
@@ -353,35 +337,34 @@ ContainerA& mvtoContainer(ContainerA& a, ContainerB& b)
 }
 
 //------------------------------------------------------------------------------------------------
-// uniContainer - to add all elements in container B into A
+// uniContainer - add all elements of container B into A.
 //
 // Supported container types:
-//      std::vector，std::set，std::multiset，std::unordered_set，std::unordered_multiset，std::map，std::multimap
+//      vector, set, multiset, unordered_set, unordered_multiset, map, multimap
 //
 template <typename ContainerA, typename ContainerB>
 requires HasValueType<ContainerA> &&
          HasValueType<ContainerB> &&
-         std::same_as<typename ContainerA::value_type, typename ContainerB::value_type> && // Elements must be of the same type
-         std::is_copy_constructible_v<typename ContainerA::value_type> && // Elements in 'a' must be copy-constructible
-         CopyableElementSink<ContainerA, typename ContainerA::value_type> &&  // 'a' must be able to accept copied elements
-         std::ranges::input_range<const ContainerB> // 'b' must be iterable when const (as it's passed as const ContainerB&)
+         std::same_as<typename ContainerA::value_type, typename ContainerB::value_type> &&
+         std::is_copy_constructible_v<typename ContainerA::value_type> &&
+         CopyableElementSink<ContainerA, typename ContainerA::value_type> &&
+         std::ranges::input_range<const ContainerB>
 ContainerA& uniContainer(ContainerA& a, const ContainerB& b)
 {
     if constexpr (Reservable<ContainerA> && std::ranges::sized_range<const ContainerB>)
-        if (!std::ranges::empty(b))  // std::ranges::empty works with const ContainerB
-            a.reserve(a.size() + std::ranges::size(b)); // std::ranges::size works with const ContainerB
+        if (!std::ranges::empty(b))
+            a.reserve(a.size() + std::ranges::size(b));
 
-    // Perform element-wise copy from ContainerB to ContainerA.
-    // The CopyableElementSink concept ensures ContainerA supports one of these operations for const value_type& elements.
+    // Copy element by element. The CopyableElementSink concept guarantees
+    // that one of the two entry points is available.
     if constexpr (requires(ContainerA& ca, const typename ContainerA::value_type& val) { ca.push_back(val); })
-        // Use push_back if available (e.g., for std::vector).
-        for (const auto& elem : b)  a.push_back(elem); // This will copy the element.
+        for (const auto& elem : b)  a.push_back(elem);
 
     else if constexpr (requires(ContainerA& ca, const typename ContainerA::value_type& val) { ca.insert(val); })
-        // Use insert if available (e.g., for std::set, std::multiset, etc.).
-        // For unique-key sets, insert will correctly ignore duplicates from 'b' (standard set behavior).
-        for (const auto& elem : b)  a.insert(elem); // This will copy the element.
+        for (const auto& elem : b)  a.insert(elem);
 
     return a;
 }
 //------------------------------------------------------------------------------------------------
+
+} // namespace cppwheels

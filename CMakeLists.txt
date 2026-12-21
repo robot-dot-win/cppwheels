@@ -2,21 +2,11 @@
 #
 #  Copyright (C) 2026, Martin Young <martin_young@live.cn>
 #
-#  This program is free software: you can redistribute it and/or modify
-#  it under the terms of the GNU General Public License as published by
-#  the Free Software Foundation, either version 3 of the License, or
-#  any later version.
-#
-#  This program is distributed in the hope that it will be useful,
-#  but WITHOUT ANY WARRANTY; without even the implied warranty of
-#  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-#  GNU General Public License for more details.
-#
-#  You should have received a copy of the GNU General Public License
-#  along with this program. If not, see <https://www.gnu.org/licenses/>.
+#  SPDX-License-Identifier: MIT
 #------------------------------------------------------------------------
 
-cmake_minimum_required(VERSION 3.14)
+cmake_minimum_required(VERSION 3.15)
+
 project(cppwheels
     VERSION 1.0.0
     LANGUAGES CXX
@@ -24,10 +14,26 @@ project(cppwheels
 )
 
 #----------------------------------------------------------------------
-# Collect all .cpp sources dynamically
+# Explicit source list. GLOB is intentionally avoided so that adding or
+# removing a translation unit is a reviewed CMake change.
 #----------------------------------------------------------------------
-file(GLOB CPPWHEELS_SOURCES CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp"
+set(CPPWHEELS_SOURCES
+    src/cfgfile.cpp
+    src/httpurl.cpp
+    src/ip4.cpp
+    src/ltuuid.cpp
+    src/procext.cpp
+    src/strext.cpp
+)
+
+#----------------------------------------------------------------------
+# Generate the version header into the build tree.
+#----------------------------------------------------------------------
+set(CPPWHEELS_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
+configure_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/version.hpp.in"
+    "${CPPWHEELS_GENERATED_DIR}/cppwheels/version.hpp"
+    @ONLY
 )
 
 #----------------------------------------------------------------------
@@ -36,16 +42,17 @@ file(GLOB CPPWHEELS_SOURCES CONFIGURE_DEPENDS
 add_library(cppwheels STATIC ${CPPWHEELS_SOURCES})
 add_library(cppwheels::cppwheels ALIAS cppwheels)
 
-target_include_directories(cppwheels
-    PUBLIC
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
-        $<INSTALL_INTERFACE:include>
-)
-
 target_compile_features(cppwheels PUBLIC cxx_std_20)
 
+target_include_directories(cppwheels
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<BUILD_INTERFACE:${CPPWHEELS_GENERATED_DIR}>
+        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+)
+
 #----------------------------------------------------------------------
-# Platform-specific settings (keep minimal and portable)
+# Compiler warnings
 #----------------------------------------------------------------------
 if(MSVC)
     target_compile_options(cppwheels PRIVATE /W4 /permissive- /utf-8)
@@ -54,9 +61,10 @@ else()
 endif()
 
 #----------------------------------------------------------------------
-# Optional install support
+# Install rules
 #----------------------------------------------------------------------
 include(GNUInstallDirs)
+include(CMakePackageConfigHelpers)
 
 install(TARGETS cppwheels
     EXPORT cppwheelsTargets
@@ -66,16 +74,40 @@ install(TARGETS cppwheels
     INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
 )
 
-file(GLOB CPPWHEELS_HEADERS CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/*.hpp"
+install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/include/cppwheels"
+    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+    FILES_MATCHING PATTERN "*.hpp"
 )
 
-install(FILES ${CPPWHEELS_HEADERS}
-    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+install(FILES "${CPPWHEELS_GENERATED_DIR}/cppwheels/version.hpp"
+    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/cppwheels
 )
+
+#----------------------------------------------------------------------
+# Package config files for find_package(cppwheels)
+#----------------------------------------------------------------------
+set(CPPWHEELS_CMAKE_CONFIG_DIR "${CMAKE_INSTALL_LIBDIR}/cmake/cppwheels")
 
 install(EXPORT cppwheelsTargets
     FILE cppwheelsTargets.cmake
     NAMESPACE cppwheels::
-    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/cppwheels
+    DESTINATION ${CPPWHEELS_CMAKE_CONFIG_DIR}
+)
+
+configure_package_config_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/cppwheelsConfig.cmake.in"
+    "${CPPWHEELS_GENERATED_DIR}/cppwheelsConfig.cmake"
+    INSTALL_DESTINATION ${CPPWHEELS_CMAKE_CONFIG_DIR}
+)
+
+write_basic_package_version_file(
+    "${CPPWHEELS_GENERATED_DIR}/cppwheelsConfigVersion.cmake"
+    VERSION ${PROJECT_VERSION}
+    COMPATIBILITY SameMajorVersion
+)
+
+install(FILES
+    "${CPPWHEELS_GENERATED_DIR}/cppwheelsConfig.cmake"
+    "${CPPWHEELS_GENERATED_DIR}/cppwheelsConfigVersion.cmake"
+    DESTINATION ${CPPWHEELS_CMAKE_CONFIG_DIR}
 )

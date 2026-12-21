@@ -1,0 +1,22 @@
+//  cppwheels version definitions.
+//
+//  Copyright (C) 2026, Martin Young <martin_young@live.cn>
+//
+//  SPDX-License-Identifier: MIT
+//------------------------------------------------------------------------
+
+#pragma once
+
+#define CPPWHEELS_VERSION_MAJOR @cppwheels_VERSION_MAJOR@
+#define CPPWHEELS_VERSION_MINOR @cppwheels_VERSION_MINOR@
+#define CPPWHEELS_VERSION_PATCH @cppwheels_VERSION_PATCH@
+#define CPPWHEELS_VERSION_STRING "@cppwheels_VERSION@"
+
+namespace cppwheels {
+
+inline constexpr int version_major = CPPWHEELS_VERSION_MAJOR;
+inline constexpr int version_minor = CPPWHEELS_VERSION_MINOR;
+inline constexpr int version_patch = CPPWHEELS_VERSION_PATCH;
+inline constexpr const char* version_string = CPPWHEELS_VERSION_STRING;
+
+} // namespace cppwheels

@@ -4,18 +4,7 @@
 //
 //  Copyright (C) 2026, Martin Young <martin_young@live.cn>
 //
-//  This program is free software: you can redistribute it and/or modify
-//  it under the terms of the GNU General Public License as published by
-//  the Free Software Foundation, either version 3 of the License, or
-//  any later version.
-//
-//  This program is distributed in the hope that it will be useful,
-//  but WITHOUT ANY WARRANTY; without even the implied warranty of
-//  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-//  GNU General Public License for more details.
-//
-//  You should have received a copy of the GNU General Public License
-//  along with this program. If not, see <https://www.gnu.org/licenses/>.
+//  SPDX-License-Identifier: MIT
 //------------------------------------------------------------------------
 
 #pragma once
@@ -32,8 +21,10 @@
 #include <type_traits>
 #include <utility>
 
+namespace cppwheels {
+
 //------------------------------------------------------------------------
-// 1. Core Concepts
+// 1. Core concepts
 //------------------------------------------------------------------------
 
 // Constrains C to be a range whose elements are convertible to std::string_view
@@ -48,17 +39,17 @@ concept StrJoinDelimiter =
     std::convertible_to<T, std::string_view>;
 
 //------------------------------------------------------------------------
-// 2. Proxy for C++23 (Native Range Views)
+// 2. Proxy for C++23 (native range views)
 //------------------------------------------------------------------------
 template <std::ranges::range V>
 struct lazy_str_proxy {
     V view;
 
-    // Scenario A: Zero-copy direct stream output
+    // Scenario A: zero-copy direct stream output
     friend std::ostream& operator<<(std::ostream& os, const lazy_str_proxy& proxy) {
         auto mutable_view = proxy.view;
         char buf[1024];
-        size_t i = 0;
+        std::size_t i = 0;
         for (char c : mutable_view) {
             buf[i++] = c;
             if (i == sizeof(buf)) {
@@ -70,7 +61,7 @@ struct lazy_str_proxy {
         return os;
     }
 
-    // Scenario B: Implicit conversion to std::string
+    // Scenario B: implicit conversion to std::string
     operator std::string() const {
         auto mutable_view = view;
         std::string s;
@@ -78,7 +69,7 @@ struct lazy_str_proxy {
         return s;
     }
 
-    // Scenario C: Support operator+ for concatenation
+    // Scenario C: support operator+ for concatenation
     friend std::string operator+(const lazy_str_proxy& lhs, const std::string& rhs) { return static_cast<std::string>(lhs) + rhs; }
     friend std::string operator+(const std::string& lhs, const lazy_str_proxy& rhs) { return lhs + static_cast<std::string>(rhs); }
     friend std::string operator+(const lazy_str_proxy& lhs, const char* rhs) { return static_cast<std::string>(lhs) + rhs; }
@@ -91,7 +82,7 @@ inline auto make_lazy_str_proxy(V&& view) {
 }
 
 //------------------------------------------------------------------------
-// 3. Proxy for C++20 Fallback (Forward Iteration on Containers)
+// 3. Proxy for C++20 fallback (forward iteration on containers)
 //------------------------------------------------------------------------
 template <typename C, typename D>
 struct lazy_container_proxy {
@@ -100,7 +91,7 @@ struct lazy_container_proxy {
 
     friend std::ostream& operator<<(std::ostream& os, const lazy_container_proxy& proxy) {
         char buf[1024];
-        size_t i = 0;
+        std::size_t i = 0;
 
         auto append_char = [&](char ch) {
             buf[i++] = ch;
@@ -144,7 +135,7 @@ struct lazy_container_proxy {
 };
 
 //------------------------------------------------------------------------
-// 4. strjoin: Join any string container using a delimiter lazily
+// 4. strjoin: join any string container using a delimiter lazily
 //------------------------------------------------------------------------
 #ifdef __cpp_lib_ranges_join_with
 
@@ -159,7 +150,7 @@ inline auto strjoin(const C& container, const T& delimiter = " ") {
 
 #else
 
-// C++20 Fallback seamlessly handles unordered_set, multiset, etc.
+// C++20 fallback seamlessly handles unordered_set, multiset, etc.
 template <StringContainer_Join C, StrJoinDelimiter T = std::string_view>
 inline auto strjoin(const C& container, const T& delimiter = " ") {
     if constexpr (std::same_as<std::remove_cvref_t<T>, char>) {
@@ -170,3 +161,5 @@ inline auto strjoin(const C& container, const T& delimiter = " ") {
 }
 
 #endif
+
+} // namespace cppwheels

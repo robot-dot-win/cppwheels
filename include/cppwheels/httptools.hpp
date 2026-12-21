@@ -1,19 +1,8 @@
-//  Self-made tools for http related programing.
+//  Self-made tools for HTTP-related programming.
 //
 //  Copyright (C) 2026, Martin Young <martin_young@live.cn>
 //
-//  This program is free software: you can redistribute it and/or modify
-//  it under the terms of the GNU General Public License as published by
-//  the Free Software Foundation, either version 3 of the License, or
-//  any later version.
-//
-//  This program is distributed in the hope that it will be useful,
-//  but WITHOUT ANY WARRANTY; without even the implied warranty of
-//  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-//  GNU General Public License for more details.
-//
-//  You should have received a copy of the GNU General Public License
-//  along with this program. If not, see <https://www.gnu.org/licenses/>.
+//  SPDX-License-Identifier: MIT
 //------------------------------------------------------------------------
 
 #pragma once
@@ -21,31 +10,37 @@
 #include <string>
 #include <string_view>
 
+namespace cppwheels {
+
 inline std::string urlencode(std::string_view src);
 inline std::string urldecode(std::string_view src, bool plus_as_space = true);
+
+} // namespace cppwheels
 
 #include "strext.hpp"
 #include "httpurl.hpp"
 #include "htmlescape.hpp"
 
+namespace cppwheels {
+
 //------------------------------------------------------------------------
-// Alternatives to urldecode and urlencode:
+// Alternatives to urldecode/urlencode:
 //
 //    std::string raw_url = "https://example.com/search?q=C++ FastCGI";
 //
 // https://github.com/yhirose/cpp-httplib
 // =========================================
-//    // 1. URL 编码
+//    // 1. URL encoding
 //    std::string encoded = httplib::detail::encode_url(raw_url);
-//    // 输出类似: https%3A%2F%2Fexample.com%2Fsearch%3Fq%3DC%2B%2B%20FastCGI
+//    // e.g. https%3A%2F%2Fexample.com%2Fsearch%3Fq%3D%2C%2B%20FastCGI
 //
-//    // 2. URL 解码
-//    // 注意第二个参数：处理标准 URL 编码时通常设为 true
+//    // 2. URL decoding
+//    // The second argument is normally true for standard URL encoding.
 //    std::string decoded = httplib::detail::decode_url(encoded, true);
 //
 // libcurl:
 // =========================================
-//    // 1. URL 编码
+//    // 1. URL encoding
 //    std::string encoded;
 //    char* output = curl_easy_escape(nullptr, raw_url.c_str(), 0);
 //    if (output) {
@@ -53,13 +48,11 @@ inline std::string urldecode(std::string_view src, bool plus_as_space = true);
 //        curl_free(output);
 //    }
 //
-//    // 2. URL 解码
-//    std::string decoded;
-//
-//    // 关键陷阱处理：libcurl 严格遵守 RFC 3986，它不会主动把 '+' 变为空格。
-//    // 但前端的 application/x-www-form-urlencoded 表单确实会将空格编码为 '+'。
-//    // 所以在使用 curl 解码前，必须手动把 '+' 换成空格。
-//    std::replace(encoded.begin(),encoded.end(),'+',' ');
+//    // 2. URL decoding
+//    // Key pitfall: libcurl follows RFC 3986 and never converts '+' to a
+//    // space. The application/x-www-form-urlencoded form does encode spaces
+//    // as '+', so replace '+' manually before decoding with libcurl.
+//    std::replace(encoded.begin(), encoded.end(), '+', ' ');
 //
 //    char* output = curl_easy_unescape(nullptr, encoded.c_str(), 0, nullptr);
 //    if (output) {
@@ -69,26 +62,25 @@ inline std::string urldecode(std::string_view src, bool plus_as_space = true);
 //------------------------------------------------------------------------
 
 //------------------------------------------------------------------------
-// urlencode: Strict RFC 3986 encoding
+// urlencode: strict RFC 3986 encoding.
 //
 std::string urlencode(std::string_view src)
 {
     std::string result;
-    // Heuristic pre-allocation: Assume ~20% of the string might need encoding
-    // result.reserve(src.size() + (src.size() / 5));
-    result.reserve(src.size() * 3);  // sufficient for UTF8 encoded unicode
+    // Sufficient for UTF-8 encoded Unicode (worst case: three bytes per char).
+    result.reserve(src.size() * 3);
 
-    // Extremely fast lookup table for hex conversions
+    // Fast lookup table for hexadecimal digits.
     constexpr char hex_chars[] = "0123456789ABCDEF";
 
     for (char c : src) {
-        auto uc = static_cast<unsigned char>(c);
+        const auto uc = static_cast<unsigned char>(c);
 
-        // Unreserved characters per RFC 3986 don't need encoding
+        // Unreserved characters per RFC 3986 need no encoding.
         if (std::isalnum(uc) || uc == '-' || uc == '_' || uc == '.' || uc == '~') {
             result.push_back(c);
         } else {
-            // Encode all other characters as %HH
+            // Encode every other character as %HH.
             result.push_back('%');
             result.push_back(hex_chars[(uc >> 4) & 0xF]);
             result.push_back(hex_chars[uc & 0xF]);
@@ -98,15 +90,15 @@ std::string urlencode(std::string_view src)
 }
 
 //------------------------------------------------------------------------
-// urldecode: High-performance URL decoding
+// urldecode: high-performance URL decoding.
 //
-// plus_as_space  true:  for application/x-www-form-urlencoded
-//                false: for path segment
+// plus_as_space == true:  for application/x-www-form-urlencoded
+//                 false: for path segments
 //
 std::string urldecode(std::string_view src, bool plus_as_space)
 {
     std::string result;
-    // Pre-allocate memory. The decoded string will never be longer than the source.
+    // The decoded string can never be longer than the source.
     result.reserve(src.size());
 
     const char* p = src.data();
@@ -123,14 +115,18 @@ std::string urldecode(std::string_view src, bool plus_as_space)
                     continue;
                 }
             }
-            // If the % sequence is malformed, treat it as a literal '%' (Resilience)
+            // A malformed % sequence is treated as a literal '%'.
             result.push_back(*p++);
         } else if (plus_as_space && *p == '+') {
             result.push_back(' ');
-            p++;
-        } else result.push_back(*p++);
+            ++p;
+        } else {
+            result.push_back(*p++);
+        }
     }
     return result;
 }
 
 //------------------------------------------------------------------------
+
+} // namespace cppwheels

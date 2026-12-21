@@ -1,0 +1,24 @@
+# Normalize line endings: every text file uses LF in both the index and the
+# working tree. Git auto-detects text files; binary files are never converted.
+* text=auto eol=lf
+
+# Explicit source and text file types
+*.hpp   text eol=lf
+*.cpp   text eol=lf
+*.cmake text eol=lf
+*.in    text eol=lf
+*.md    text eol=lf
+*.txt   text eol=lf
+
+# Build files
+CMakeLists.txt text eol=lf
+
+# Common binary formats: no EOL or content conversion
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.pdf  binary
+*.zip  binary
+*.gz   binary

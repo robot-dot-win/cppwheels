@@ -1,21 +1,10 @@
-//  Chrono library extentions.
+//  Chrono library extensions.
 //
 //  Header-only file.
 //
 //  Copyright (C) 2025, Martin Young <martin_young@live.cn>
 //
-//  This program is free software: you can redistribute it and/or modify
-//  it under the terms of the GNU General Public License as published by
-//  the Free Software Foundation, either version 3 of the License, or
-//  any later version.
-//
-//  This program is distributed in the hope that it will be useful,
-//  but WITHOUT ANY WARRANTY; without even the implied warranty of
-//  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-//  GNU General Public License for more details.
-//
-//  You should have received a copy of the GNU General Public License
-//  along with this program. If not, see <https://www.gnu.org/licenses/>.
+//  SPDX-License-Identifier: MIT
 //------------------------------------------------------------------------
 
 #pragma once
@@ -27,12 +16,6 @@
 #include <stdexcept>
 
 #if defined(__cpp_lib_chrono) && (__cpp_lib_chrono >= 201907L)
-    #define HAS_ZONED_TIME 1
-#else
-    #define HAS_ZONED_TIME 0
-#endif
-
-#if HAS_ZONED_TIME
     #include <format>
 #else
     #include <iomanip>
@@ -40,52 +23,52 @@
     #include <sstream>
 #endif
 
-using namespace std::chrono_literals;
-namespace chrono = std::chrono;
+namespace cppwheels {
 
-using StdClkTP  = chrono::time_point<chrono::steady_clock>;
-using StdClkDur = chrono::steady_clock::duration;
+using StdClkTP  = std::chrono::time_point<std::chrono::steady_clock>;
+using StdClkDur = std::chrono::steady_clock::duration;
 
-using SysClkTP  = chrono::time_point<chrono::system_clock>;
-using SysClkDur = chrono::system_clock::duration;
+using SysClkTP  = std::chrono::time_point<std::chrono::system_clock>;
+using SysClkDur = std::chrono::system_clock::duration;
 
 enum class TimeUnit { Nano, Micro, Milli, Second, Minute, Hour, Day, Week, Month, Year };
 
-inline StdClkDur time_dura(time_t value, TimeUnit unit)
+inline StdClkDur time_dura(std::time_t value, TimeUnit unit)
 {
     switch (unit) {
-    case TimeUnit::Nano:   return chrono::nanoseconds(value);
-    case TimeUnit::Micro:  return chrono::microseconds(value);
-    case TimeUnit::Milli:  return chrono::milliseconds(value);
-    case TimeUnit::Second: return chrono::seconds(value);
-    case TimeUnit::Minute: return chrono::minutes(value);
-    case TimeUnit::Hour:   return chrono::hours(value);
-    case TimeUnit::Day:    return chrono::days(value);      // Since C++ 20
-    case TimeUnit::Week:   return chrono::weeks(value);     // Since C++ 20
-    case TimeUnit::Month:  return chrono::months(value);    // Since C++ 20
-    case TimeUnit::Year:   return chrono::years(value);     // Since C++ 20
+    case TimeUnit::Nano:   return std::chrono::nanoseconds(value);
+    case TimeUnit::Micro:  return std::chrono::microseconds(value);
+    case TimeUnit::Milli:  return std::chrono::milliseconds(value);
+    case TimeUnit::Second: return std::chrono::seconds(value);
+    case TimeUnit::Minute: return std::chrono::minutes(value);
+    case TimeUnit::Hour:   return std::chrono::hours(value);
+    case TimeUnit::Day:    return std::chrono::days(value);      // since C++20
+    case TimeUnit::Week:   return std::chrono::weeks(value);     // since C++20
+    case TimeUnit::Month:  return std::chrono::months(value);    // since C++20
+    case TimeUnit::Year:   return std::chrono::years(value);     // since C++20
     default:
         throw std::invalid_argument("Unsupported time unit");
     }
 }
 
-template <typename T> inline StdClkDur time_dura(time_t value) noexcept { return T(value); }
+template <typename T> inline StdClkDur time_dura(std::time_t value) noexcept { return T(value); }
 
-inline auto stdnow() noexcept { return chrono::steady_clock::now(); }
-inline auto sysnow() noexcept { return chrono::system_clock::now(); }
-#if HAS_ZONED_TIME
-inline auto locnow() { return chrono::zoned_time{chrono::current_zone(), sysnow()}; }
+inline auto stdnow() noexcept { return std::chrono::steady_clock::now(); }
+inline auto sysnow() noexcept { return std::chrono::system_clock::now(); }
+#if defined(__cpp_lib_chrono) && (__cpp_lib_chrono >= 201907L)
+inline auto locnow() {
+    return std::chrono::zoned_time{std::chrono::current_zone(), sysnow()};
+}
 #else
-inline auto locnow() { return chrono::system_clock::to_time_t(sysnow()); }
+inline auto locnow() { return std::chrono::system_clock::to_time_t(sysnow()); }
 #endif
 
 //------------------------------------------------------------------------------------------------
 namespace detail {
 
-// Convert time_t to local calendar time using the standard (non-thread-safe)
-// std::localtime. A later revision of this library may switch to a re-entrant
-// alternative once a higher C++ standard is adopted.
-// Returns a zero-initialized tm on failure.
+// Convert time_t to local calendar time using std::localtime (not thread-safe).
+// A later revision may switch to a re-entrant alternative with a newer standard.
+// Returns a zero-initialized std::tm on failure.
 inline std::tm safe_localtime(std::time_t tt) noexcept
 {
     std::tm tm{};
@@ -95,10 +78,11 @@ inline std::tm safe_localtime(std::time_t tt) noexcept
 }
 
 // Build a chrono/strftime format string into a caller-provided buffer.
-// date_deli / dt_deli / time_deli of '\0' means "no separator".
+// A separator of '\0' means "no separator".
 // Returns the number of characters written (excluding the terminating NUL).
-// Buffer must be large enough (32 bytes is ample for any combination).
-constexpr std::size_t make_datetime_fmt(char* buf, const char date_deli, const char dt_deli, const char time_deli) noexcept
+// The buffer must be large enough (32 bytes is ample).
+constexpr std::size_t make_datetime_fmt(char* buf, const char date_deli,
+                                         const char dt_deli, const char time_deli) noexcept
 {
     char* p = buf;
     *p++ = '{'; *p++ = ':';               // chrono format prefix (ignored by strftime)
@@ -146,13 +130,12 @@ constexpr std::size_t make_time_fmt(char* buf, const char deli) noexcept
     return static_cast<std::size_t>(p - buf);
 }
 
-// Convert the chrono-style format "{:...}" into a classic strftime format
-// by skipping the leading "{:" and replacing the trailing '}' with NUL.
-// The buffer is modified in-place; the returned pointer is valid for the
-// lifetime of the original buffer.
+// Convert the chrono-style format "{:...}" to a classic strftime format by
+// skipping the leading "{:" and replacing the trailing '}' with NUL.
+// The buffer is modified in place; the returned pointer is valid for the
+// lifetime of the buffer.
 inline const char* to_strftime(char* chrono_fmt) noexcept
 {
-    // chrono_fmt points to "{:....}"
     char* p = chrono_fmt;
     while (*p && *p != '}') ++p;
     *p = '\0';                 // drop the trailing '}'
@@ -164,22 +147,21 @@ inline const char* to_strftime(char* chrono_fmt) noexcept
 //------------------------------------------------------------------------------------------------
 // Format a time_point as "YYYY-MM-DD HH:MM:SS" (or with custom separators).
 // A delimiter of '\0' means the corresponding separator is omitted.
-// When the delimiters are compile-time constants the format-string construction
-// is trivial and is expected to be fully optimised by the compiler.
 template <typename Clock, typename Duration>
 inline std::string str_datetime(
     const std::chrono::time_point<Clock, Duration>& tp,
     const char date_deli = '-',
     const char dt_deli   = ' ',
-    const char time_deli = ':') noexcept
+    const char time_deli = ':')
 {
     char fmt[32];
     detail::make_datetime_fmt(fmt, date_deli, dt_deli, time_deli);
 
-#if HAS_ZONED_TIME
-    const auto local = chrono::zoned_time{
-        chrono::current_zone(),
-        chrono::floor<chrono::seconds>(chrono::clock_cast<chrono::system_clock>(tp))
+#if defined(__cpp_lib_chrono) && (__cpp_lib_chrono >= 201907L)
+    const auto local = std::chrono::zoned_time{
+        std::chrono::current_zone(),
+        std::chrono::floor<std::chrono::seconds>(
+            std::chrono::clock_cast<std::chrono::system_clock>(tp))
     }.get_local_time();
     return std::vformat(fmt, std::make_format_args(local));
 #else
@@ -198,15 +180,16 @@ inline std::string str_datetime(
 template <typename Clock, typename Duration>
 inline std::string str_date(
     const std::chrono::time_point<Clock, Duration>& tp,
-    const char deli = '-') noexcept
+    const char deli = '-')
 {
     char fmt[16];
     detail::make_date_fmt(fmt, deli);
 
-#if HAS_ZONED_TIME
-    const auto local = chrono::zoned_time{
-        chrono::current_zone(),
-        chrono::floor<chrono::days>(chrono::clock_cast<chrono::system_clock>(tp))
+#if defined(__cpp_lib_chrono) && (__cpp_lib_chrono >= 201907L)
+    const auto local = std::chrono::zoned_time{
+        std::chrono::current_zone(),
+        std::chrono::floor<std::chrono::days>(
+            std::chrono::clock_cast<std::chrono::system_clock>(tp))
     }.get_local_time();
     return std::vformat(fmt, std::make_format_args(local));
 #else
@@ -225,15 +208,16 @@ inline std::string str_date(
 template <typename Clock, typename Duration>
 inline std::string str_time(
     const std::chrono::time_point<Clock, Duration>& tp,
-    const char deli = ':') noexcept
+    const char deli = ':')
 {
     char fmt[16];
     detail::make_time_fmt(fmt, deli);
 
-#if HAS_ZONED_TIME
-    const auto local = chrono::zoned_time{
-        chrono::current_zone(),
-        chrono::floor<chrono::seconds>(chrono::clock_cast<chrono::system_clock>(tp))
+#if defined(__cpp_lib_chrono) && (__cpp_lib_chrono >= 201907L)
+    const auto local = std::chrono::zoned_time{
+        std::chrono::current_zone(),
+        std::chrono::floor<std::chrono::seconds>(
+            std::chrono::clock_cast<std::chrono::system_clock>(tp))
     }.get_local_time();
     return std::vformat(fmt, std::make_format_args(local));
 #else
@@ -248,24 +232,26 @@ inline std::string str_time(
 }
 
 //------------------------------------------------------------------------------------------------
+// One-shot timeout guard. The first call to expires() is guaranteed to return
+// true because the embedded time point is initialized as now - duration.
 class TTimeout {
 private:
-    StdClkDur dur_{}; // declaration must before tp_ to ensure init sequence
-    StdClkTP  tp_{};  // init value set to stdnow()-dur_, to ensure that first time calling expires() returns true
+    StdClkDur dur_{};  // must be declared before tp_ for correct initialization order
+    StdClkTP  tp_{};
 
 public:
     TTimeout(StdClkDur dur)
         : dur_(dur), tp_(stdnow()-dur_) {}
 
-    TTimeout(time_t d, TimeUnit unit)
+    TTimeout(std::time_t d, TimeUnit unit)
         : dur_(time_dura(d, unit)), tp_(stdnow()-dur_) {}
 
-    template <typename T> TTimeout(time_t d)
+    template <typename T> TTimeout(std::time_t d)
         : dur_(time_dura<T>(d)), tp_(stdnow()-dur_) {}
 
     TTimeout& operator=(StdClkDur dur) {
         dur_ = dur;
-        tp_  = stdnow() - dur_;
+        tp_  = stdnow();
         return *this;
     }
 
@@ -280,3 +266,5 @@ public:
 
 using TimeoutManager = std::map<std::string, TTimeout>;
 //------------------------------------------------------------------------------------------------
+
+} // namespace cppwheels

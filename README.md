@@ -3,64 +3,107 @@
 cppwheels
 =========
 
-1\. Project Overview
+1. Project Overview
+-------------------
+
+`cppwheels` is a header-and-source static utility library written against the
+C++20 standard. It collects small, reusable infrastructure components that
+repeatedly show up in micro and small projects, supplementing the C++ Standard
+Library without pulling in heavyweight third-party dependencies such as Boost
+or ICU. Platform-specific code is isolated behind feature-test macros and
+conditional compilation, so the library stays portable across compilers and
+operating systems.
+
+All public symbols live in the `cppwheels` namespace (with a small number of
+dedicated sub-namespaces); implementation details are hidden under
+`cppwheels::detail`.
+
+2. Directory Layout
+-------------------
+
+```
+cppwheels/
+├── CMakeLists.txt          # top-level build and install rules
+├── cmake/                  # package config and version header templates
+├── include/cppwheels/      # public headers
+├── src/                    # translation units compiled into the static library
+└── LICENSE                 # MIT license
+```
+
+3. Modules
+----------
+
+| Header | Scope |
+| --- | --- |
+| `strext.hpp` | String trimming, case conversion, splitting (`splits`, `splitsv`), delimiter caching (`splitiv`), replacement (`replall`), password generation and validation |
+| `strjoin.hpp` | Lazy, zero-copy joining of string containers, dispatching to `std::views::join_with` when available |
+| `utf8ext.hpp` | UTF-8/16/32 conversion, UTF-8 validation and BOM handling, Windows wide/ANSI code page bridges |
+| `algext.hpp` | Generic container algorithms: membership, difference (`subContainer`), union, and node-based transfer (`mvtoContainer`) |
+| `base64.hpp` | Constexpr Base64 encoding and decoding tables and routines |
+| `cfgfile.hpp` | INI/CFG-style configuration parsing and writing with section/key access |
+| `chronoext.hpp` | Clock helpers, date/time string formatting, timeout (`TTimeout`) and `TimeoutManager` |
+| `htmlescape.hpp` | Context-aware escaping for HTML text, attributes, JavaScript, and CSS |
+| `httptools.hpp` | URL percent-encoding and decoding helpers |
+| `httpurl.hpp` | URL parsing and query string handling |
+| `ip4.hpp` | IPv4 address and CIDR network (`ip4`, `ip4net`) arithmetic |
+| `ltuuid.hpp` | RFC 4122 UUID v4 generation and parsing, with `std::format` support |
+| `procext.hpp` | Cross-platform subprocess execution and line-by-line output processing |
+| `version.hpp` | Compile-time version information (generated at build time) |
+
+4. Quick Start
+--------------
+
+Include a public header with its qualified path and use the `cppwheels`
+namespace:
+
+```cpp
+#include <cppwheels/ip4.hpp>
+#include <cppwheels/strext.hpp>
+
+cppwheels::ip4 address("192.168.1.1");
+const auto tokens = cppwheels::splits("a, b, c", ',',
+                                      cppwheels::split_option::trim);
+```
+
+5. CMake Integration
 --------------------
 
-`cppwheels` is a static utility library engineered with the C++20 standard. It provides an optimized, generalized, and highly reusable set of infrastructural components designed to supplement the C++ Standard Library. The repository focuses on addressing recurring computational patterns in micro and small-scale software architecture, strictly avoiding heavyweight third-party dependencies (e.g., Boost, ICU) to minimize compilation overhead and structural complexity.
+The build exports a `cppwheels::cppwheels` target and installs package config
+files, so consumers can use `find_package`:
 
-2\. Module Architecture & Capabilities
---------------------------------------
+```cmake
+find_package(cppwheels REQUIRED)
+target_link_libraries(my_app PRIVATE cppwheels::cppwheels)
+```
 
-The repository is systematically divided into several functional domains based on the underlying data types and operations:
+Embedding the source tree directly is also supported:
 
-### 2.1 String Processing & Manipulation (`strext`, `strjoin`)
+```cmake
+add_subdirectory(cppwheels)
+target_link_libraries(my_app PRIVATE cppwheels::cppwheels)
+```
 
-* **Lexical Tokenization**: Implements rigorous string splitting (`splits`, `splitsv`) with highly optimized delimiter caching (`splitiv`). Supports bitwise behavioral options (trimming, discarding empty tokens).
+6. Building
+-----------
 
-* **Mutation & Trimming**: Provides in-place and returning string manipulation functions (case conversion, `ltrim`/`rtrim`/`trim`). Extensively utilizes `std::string_view` to ensure zero-copy semantics where applicable.
+A C++20 compiler and CMake are required. Configure and build with any
+supported generator, for example Ninja:
 
-* **Sub-string Replacement**: Utilizes the Boyer-Moore search algorithm (`std::boyer_moore_searcher`) for high-performance, non-overlapping string replacement (`replall`).
+```sh
+cmake -S . -B build -G Ninja
+cmake --build build
+```
 
-* **Zero-Copy Concatenation**: Features a lazy evaluation mechanism (`strjoin`) for joining containers of strings. It automatically dispatches to C++23 `std::views::join_with` if supported, falling back to a custom C++20 standard forward iteration proxy.
+The static library can also be installed, which places the headers under
+`include/cppwheels/` and the package config files under
+`lib/cmake/cppwheels/`:
 
-* **Security Utilities**: Includes configurable password generation (`genPassword`) and validation (`chkPassword`) algorithms based on entropic requirements.
+```sh
+cmake --install build --prefix /desired/prefix
+```
 
-### 2.2 Generic Container Algorithms (`algext`)
+7. License
+----------
 
-* **Cost-Aware Container Operations**: Implements generic algebraic operations (Difference, Union) for heterogeneous C++ containers (`SequentialContainer`, `AssociativeContainer`).
-
-* **Heuristic Subtraction (`subContainer`)**: Dynamically computes algorithmic complexity parameters at compile-time/run-time (evaluating Scan-A, Hash-B, and Scan-B strategies) to select the optimal time-complexity path for element removal.
-
-* **Node-Based Transfer (`mvtoContainer`)**: Utilizes C++17 node extraction (`extract()`) to perform zero-copy memory transfers between associative containers.
-
-### 2.3 Time & Chronometry (`chronoext`)
-
-* **Timepoint Formatting**: Wraps `std::chrono` functionalities, bridging the C++20 `std::chrono::zoned_time` capabilities for precise date and time-string generation.
-
-* **Timeout Management**: Provides a stateful `TTimeout` class to execute deterministic expiration evaluations (`expires()`), coupled with a `TimeoutManager` for centralized chronometric state tracking.
-
-### 2.4 Network Protocol Utilities (`ip4`)
-
-* **IPv4 Semantics**: Encapsulates robust IPv4 address processing, ensuring strict compliance with system endianness (`__BYTE_ORDER__`). Supports bitwise shifting, incrementation, and comparison operations.
-
-* **CIDR Routing Logic**: The `ip4net` module parses CIDR notations (e.g., `/24`) to compute network masks, subnet identifiers, and broadcast addresses algebraically.
-
-### 2.5 System & Sub-process Execution (`procext`)
-
-* **Cross-Platform Sub-process Management**: Abstracts POSIX `popen`/`pclose` and Windows `_popen`/`_pclose` via a unified execution interface.
-
-* **Stream Processing**: Features `cmdoutputline`, a C++20 `std::invocable`\-constrained template that processes standard output streams line-by-line via functional callbacks, capturing exit codes and diagnostic signals synchronously.
-
-### 2.6 Data Formats & Identifiers (`cfgfile`, `ltuuid`)
-
-* **Configuration Parsing (`cfgfile`)**: Evaluates INI/CFG-style syntax, supporting section-based key-value mappings and line-comment ignoring rules.
-
-* **UUID Generation (`ltuuid`)**: Implements an RFC 4122 compliant UUID v4 generator utilizing a thread-local `std::mt19937_64` engine. Provides integration with C++20 `std::format` via specialized formatters.
-
-3\. System Requirements & Build Instructions
---------------------------------------------
-
-* **Compiler Specification**: Full compliance with the C++20 standard is strictly required (`cxx_std_20`).
-
-* **Build System**: Configured via CMake (`CMakeLists.txt`) to output a static library artifact (`cppwheels`).
-
+The project is licensed under the MIT License. See [LICENSE](LICENSE) for the
+full text.

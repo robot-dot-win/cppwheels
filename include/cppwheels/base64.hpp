@@ -1,21 +1,10 @@
 //  RFC 4648 Base64 encoding/decoding with optional RFC 5322 line folding.
 //
-//  Header-only, platform-independent (C++20).
+//  Header-only, platform-independent.
 //
 //  Copyright (C) 2026, Martin Young <martin_young@live.cn>
 //
-//  This program is free software: you can redistribute it and/or modify
-//  it under the terms of the GNU General Public License as published by
-//  the Free Software Foundation, either version 3 of the License, or
-//  any later version.
-//
-//  This program is distributed in the hope that it will be useful,
-//  but WITHOUT ANY WARRANTY; without even the implied warranty of
-//  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-//  GNU General Public License for more details.
-//
-//  You should have received a copy of the GNU General Public License
-//  along with this program. If not, see <https://www.gnu.org/licenses/>.
+//  SPDX-License-Identifier: MIT
 //------------------------------------------------------------------------
 
 #pragma once
@@ -28,7 +17,7 @@
 #include <string>
 #include <string_view>
 
-namespace base64 {
+namespace cppwheels::base64 {
 
 namespace detail {
 
@@ -39,7 +28,8 @@ inline constexpr std::array<std::int8_t, 256> make_decode_table() noexcept {
     std::array<std::int8_t, 256> tbl{};
     for (auto& v : tbl) v = -1;
     for (std::size_t i = 0; i < 64; ++i) {
-        tbl[static_cast<unsigned char>(kEncodeTable[i])] = static_cast<std::int8_t>(i);
+        tbl[static_cast<unsigned char>(kEncodeTable[i])] =
+            static_cast<std::int8_t>(i);
     }
     tbl[static_cast<unsigned char>('=')] = -2; // padding
     return tbl;
@@ -58,7 +48,7 @@ inline constexpr bool is_ascii_ws(unsigned char c) noexcept {
 //
 // If line_len > 0, inserts line_sep every line_len encoded characters
 // (e.g. line_len = 76, line_sep = "\r\n" for MIME attachment bodies, or
-// line_len = 76, line_sep = "\r\n " for RFC 5322 folded header fields).
+// line_sep = "\r\n " for RFC 5322 folded header fields).
 //------------------------------------------------------------------------
 [[nodiscard]] inline std::string encode(
     std::span<const std::uint8_t> data,
@@ -133,12 +123,12 @@ inline constexpr bool is_ascii_ws(unsigned char c) noexcept {
 }
 
 //------------------------------------------------------------------------
-// Decode standard Base64 (RFC 4648) into a std::string byte buffer.
+// Decode standard Base64 (RFC 4648) into a byte buffer.
 //
 // ignore_whitespace: when true, skips ASCII ' ', '\t', '\r', '\n' (suitable
-//   for MIME bodies and folded RFC 5322 headers).
-// Returns std::nullopt on invalid characters, misplaced padding, or invalid
-// trailing length (mod 4 == 1).
+// for MIME bodies and folded RFC 5322 headers).
+// Returns std::nullopt on invalid characters, misplaced padding, or an
+// invalid trailing length (mod 4 == 1).
 //------------------------------------------------------------------------
 [[nodiscard]] inline std::optional<std::string> decode(
     std::string_view encoded,
@@ -212,4 +202,4 @@ inline constexpr bool is_ascii_ws(unsigned char c) noexcept {
     return out;
 }
 
-} // namespace base64
+} // namespace cppwheels::base64
