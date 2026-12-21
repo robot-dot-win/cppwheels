@@ -28,9 +28,10 @@
 #include <sstream>
 #include <stdexcept>
 #include <charconv>
+#include <version>
 
-#ifdef __glibcxx_format
-#include <format>  // Available when __GNUC__ >= 13
+#ifdef __cpp_lib_format
+#include <format>
 #else
 #include <sstream> // For std::stringstream
 #include <iomanip> // For std::setw, std::setfill
@@ -55,7 +56,7 @@ struct uuid {
 
     std::string str() const;
 
-#ifdef __glibcxx_format
+#ifdef __cpp_lib_format
     template<typename FormatContext>
     auto format(FormatContext& ctx) const {
         return std::format_to(ctx.out(), "{}", str());
@@ -75,7 +76,7 @@ inline uuid uuid0() noexcept { return {0, 0}; }
 inline uuid uuid4() noexcept {
     static thread_local std::uniform_int_distribution<uint64_t> dist;
     return {
-        (dist(impl::random_engine()) & 0xFFFFFFFFFFFF0FFULL ) | 0x0000000000004000ULL,
+        (dist(impl::random_engine()) & 0xFFFFFFFFFFFF0FFFULL ) | 0x0000000000004000ULL,
         (dist(impl::random_engine()) & 0x3FFFFFFFFFFFFFFFULL) | 0x8000000000000000ULL
     };
 }
@@ -94,7 +95,7 @@ inline uuid rebuild_ne(std::string_view uustr) noexcept
 
 //------------------------------------------------------------------------
 // Formatter specialization for ltuuid::uuid in the std namespace
-#ifdef __glibcxx_format
+#ifdef __cpp_lib_format
 template <>
 struct std::formatter<ltuuid::uuid> : std::formatter<std::string> {
     template <typename FormatContext>

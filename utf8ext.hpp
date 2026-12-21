@@ -22,15 +22,22 @@
 
 #include <concepts>
 #include <type_traits>
+#include <string>
 #include <string_view>
 #include <cstddef>
 #include <cstdint>
 #if defined(_WIN32) || defined(_WIN64) || defined(WIN32) || defined(WIN64)
     #define UTF_CONV_WINDOWS 1
+    #ifndef WIN32_LEAN_AND_MEAN
+        #define WIN32_LEAN_AND_MEAN
+    #endif
     #ifndef NOMINMAX
         #define NOMINMAX
     #endif
-    #include <Windows.h>
+    #include <cassert>
+    #include <climits>
+    #include <cwchar>
+    #include <windows.h>
 #else
     #define UTF_CONV_WINDOWS 0
 #endif
@@ -562,3 +569,105 @@ std::string utf16_to_8(std::u16string_view u16)
 }
 #endif // UTF_CONV_WINDOWS
 //------------------------------------------------------------------------
+
+//------------------------------------------------------------------------
+// Strip leading UTF-8 BOM (EF BB BF) if present; zero-copy, portable.
+//------------------------------------------------------------------------
+[[nodiscard]] inline constexpr std::string_view strip_utf8_bom(std::string_view sv) noexcept
+{
+    if (sv.size() >= 3 &&
+        static_cast<unsigned char>(sv[0]) == 0xEF &&
+        static_cast<unsigned char>(sv[1]) == 0xBB &&
+        static_cast<unsigned char>(sv[2]) == 0xBF)
+    {
+        return sv.substr(3);
+    }
+    return sv;
+}
+
+//------------------------------------------------------------------------
+// Strict RFC 3629 UTF-8 validation (rejects overlongs, UTF-16 surrogates,
+// code points > U+10FFFF, and truncated/lone continuation bytes). Portable.
+//------------------------------------------------------------------------
+[[nodiscard]] inline constexpr bool is_valid_utf8(std::string_view sv) noexcept
+{
+    const std::size_t n = sv.size();
+    std::size_t i = 0;
+    while (i < n) {
+        const auto c0 = static_cast<unsigned char>(sv[i]);
+        if (c0 <= 0x7F) {
+            ++i;
+            continue;
+        }
+        if (c0 >= 0xC2 && c0 <= 0xDF) {
+            if (i + 1 >= n || !utf8_sv::is_continuation(sv[i + 1])) return false;
+            i += 2;
+            continue;
+        }
+        if (c0 >= 0xE0 && c0 <= 0xEF) {
+            if (i + 2 >= n || !utf8_sv::is_continuation(sv[i + 1]) || !utf8_sv::is_continuation(sv[i + 2]))
+                return false;
+            const auto c1 = static_cast<unsigned char>(sv[i + 1]);
+            if ((c0 == 0xE0 && c1 < 0xA0) || (c0 == 0xED && c1 >= 0xA0)) return false;
+            i += 3;
+            continue;
+        }
+        if (c0 >= 0xF0 && c0 <= 0xF4) {
+            if (i + 3 >= n ||
+                !utf8_sv::is_continuation(sv[i + 1]) ||
+                !utf8_sv::is_continuation(sv[i + 2]) ||
+                !utf8_sv::is_continuation(sv[i + 3]))
+                return false;
+            const auto c1 = static_cast<unsigned char>(sv[i + 1]);
+            if ((c0 == 0xF0 && c1 < 0x90) || (c0 == 0xF4 && c1 > 0x8F)) return false;
+            i += 4;
+            continue;
+        }
+        return false;
+    }
+    return true;
+}
+
+#if UTF_CONV_WINDOWS
+//------------------------------------------------------------------------
+// Windows-only UTF-8 / UTF-16 (std::wstring) / ANSI (CP_ACP) helpers.
+// Guarded by UTF_CONV_WINDOWS so non-Windows builds remain unaffected.
+//------------------------------------------------------------------------
+namespace detail {
+
+[[nodiscard]] inline std::wstring mb_to_wide(unsigned int codepage, std::string_view src)
+{
+    if (src.empty()) return {};
+    assert(src.size() <= static_cast<std::size_t>(INT_MAX));
+    const int len = ::MultiByteToWideChar(
+        codepage, 0, src.data(), static_cast<int>(src.size()), nullptr, 0);
+    if (len <= 0) return {};
+    std::wstring out(static_cast<std::size_t>(len), L'\0');
+    ::MultiByteToWideChar(
+        codepage, 0, src.data(), static_cast<int>(src.size()), out.data(), len);
+    return out;
+}
+
+[[nodiscard]] inline std::string wide_to_mb(unsigned int codepage, std::wstring_view src)
+{
+    if (src.empty()) return {};
+    assert(src.size() <= static_cast<std::size_t>(INT_MAX));
+    const int len = ::WideCharToMultiByte(
+        codepage, 0, src.data(), static_cast<int>(src.size()), nullptr, 0, nullptr, nullptr);
+    if (len <= 0) return {};
+    std::string out(static_cast<std::size_t>(len), '\0');
+    ::WideCharToMultiByte(
+        codepage, 0, src.data(), static_cast<int>(src.size()), out.data(), len, nullptr, nullptr);
+    return out;
+}
+
+} // namespace detail
+
+[[nodiscard]] inline std::wstring utf8_to_wide(std::string_view u8) { return detail::mb_to_wide(CP_UTF8, u8); }
+[[nodiscard]] inline std::string  wide_to_utf8(std::wstring_view ws) { return detail::wide_to_mb(CP_UTF8, ws); }
+[[nodiscard]] inline std::wstring acp_to_wide (std::string_view acp) { return detail::mb_to_wide(CP_ACP, acp); }
+[[nodiscard]] inline std::string  wide_to_acp (std::wstring_view ws) { return detail::wide_to_mb(CP_ACP, ws); }
+[[nodiscard]] inline std::string  acp_to_utf8 (std::string_view acp) { return wide_to_utf8(acp_to_wide(acp)); }
+[[nodiscard]] inline std::string  utf8_to_acp (std::string_view u8)  { return wide_to_acp(utf8_to_wide(u8)); }
+
+#endif // UTF_CONV_WINDOWS
