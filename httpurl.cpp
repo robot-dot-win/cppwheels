@@ -79,7 +79,7 @@ void THttpUrl::set(std::string_view url)
         // 判断条件：只有当 ':' 存在，且它位于 ']' 之后（或者完全没有 ']' 时），它才是端口分隔符
         if (colon_pos != std::string_view::npos && (bracket_pos == std::string_view::npos || colon_pos > bracket_pos)) {
             server = auth.substr(0, colon_pos);
-            port = str2int<decltype(port)>(auth.substr(colon_pos+1), 1, numeric_limits<decltype(port)>::max()).value_or(scheme==HttpSchm::http? 80:443);
+            port = str2int<decltype(port)>(auth.substr(colon_pos+1), static_cast<uint16_t>(1), numeric_limits<decltype(port)>::max()).value_or(scheme==HttpSchm::http? 80:443);
         } else  // 无端口，整个 auth 都是 server
             server = auth;
 

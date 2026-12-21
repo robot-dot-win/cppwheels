@@ -70,7 +70,7 @@ ip4net::ip4net(std::string_view ipsv) {
         auto [ptr, ec] = std::from_chars(mask_sv.data(), mask_sv.data() + mask_sv.size(), bits);
         if (ec != std::errc{} || bits > 32)
             throw std::invalid_argument("Invalid IPv4 mask bits");
-        mask_ = bits;
+        mask_ = static_cast<uint8_t>(bits);
     }
 }
 //-------------------------------------------------------------------------------------------
