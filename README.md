@@ -47,7 +47,9 @@ cppwheels/
 | `httpurl.hpp` | URL parsing and query string handling |
 | `ip4.hpp` | IPv4 address and CIDR network (`ip4`, `ip4net`) arithmetic |
 | `ltuuid.hpp` | RFC 4122 UUID v4 generation and parsing, with `std::format` support |
+| `mimenodes.hpp` | Zero-copy structural MIME parser (RFC 5322/2045/2046) with a node tree and header helpers |
 | `procext.hpp` | Cross-platform subprocess execution and line-by-line output processing |
+| `qpcodec.hpp` | Stateless Quoted-Printable body codec (RFC 2045) and header Q-encoding payload codec (RFC 2047), locale-independent |
 | `version.hpp` | Compile-time version information (generated at build time) |
 
 4. Quick Start

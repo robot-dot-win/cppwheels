@@ -22,6 +22,7 @@ set(CPPWHEELS_SOURCES
     src/httpurl.cpp
     src/ip4.cpp
     src/ltuuid.cpp
+    src/mimenodes.cpp
     src/procext.cpp
     src/strext.cpp
 )

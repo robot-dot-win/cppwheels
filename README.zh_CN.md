@@ -39,7 +39,9 @@ cppwheels/
 | `httpurl.hpp` | URL 解析与查询串处理 |
 | `ip4.hpp` | IPv4 地址与 CIDR 网络（`ip4`、`ip4net`）运算 |
 | `ltuuid.hpp` | RFC 4122 UUID v4 生成与解析，支持 `std::format` |
+| `mimenodes.hpp` | 零拷贝 MIME 结构解析（RFC 5322/2045/2046），提供节点树与头字段辅助函数 |
 | `procext.hpp` | 跨平台子进程执行与逐行输出处理 |
+| `qpcodec.hpp` | 无状态 Quoted-Printable 正文编解码（RFC 2045）与邮件头 Q 编码载荷编解码（RFC 2047），不依赖 locale |
 | `version.hpp` | 编译期版本信息（构建时生成） |
 
 4. 快速上手
