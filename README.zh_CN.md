@@ -27,7 +27,7 @@ cppwheels/
 
 | 头文件 | 职责 |
 | --- | --- |
-| `strext.hpp` | 字符串修剪、大小写转换、分割（`splits`、`splitsv`）、分隔符缓存（`splitiv`）、替换（`replall`）、密码生成与校验 |
+| `strext.hpp` | 字符串修剪、ASCII 大小写转换与忽略大小写比较（`ascii_iequals`）、分割（`splits`、`splitsv`）、分隔符缓存（`splitiv`）、替换（`replall`）、密码生成与校验 |
 | `strjoin.hpp` | 惰性、零拷贝的字符串容器拼接，在支持时自动分发到 `std::views::join_with` |
 | `utf8ext.hpp` | UTF-8/16/32 转换、UTF-8 校验与 BOM 处理、Windows 宽字符/ANSI 代码页桥接 |
 | `algext.hpp` | 通用容器算法：成员判定、差集（`subContainer`）、并集、节点级转移（`mvtoContainer`） |
@@ -56,6 +56,11 @@ cppwheels/
 cppwheels::ip4 address("192.168.1.1");
 const auto tokens = cppwheels::splits("a, b, c", ',',
                                       cppwheels::split_option::trim);
+
+// 不依赖 locale、对 UTF-8 安全的 ASCII 比较与大小写转换。
+if (cppwheels::ascii_iequals("Content-Type", "content-type")) {
+    const std::string lower = cppwheels::ascii_lower("HELLO"); // "hello"
+}
 ```
 
 5. CMake 集成

@@ -20,6 +20,8 @@
 #include <utility>
 #include <vector>
 
+#include "strext.hpp"
+
 namespace cppwheels {
 
 // Parses structure only; performs no transfer-encoding, charset, or RFC 2047/2231 decoding.
@@ -150,20 +152,14 @@ private:
 public:
     // --- Standalone constexpr ASCII & header helpers ---
 
+    // Thin constexpr forwarders to the locale-independent ASCII helpers in
+    // strext.hpp, kept for source compatibility of existing callers.
     static constexpr char ascii_lower(char c) noexcept {
-        return (c >= 'A' && c <= 'Z') ? static_cast<char>(c + ('a' - 'A')) : c;
+        return cppwheels::ascii_lower(c);
     }
 
     static constexpr bool ascii_iequals(std::string_view a, std::string_view b) noexcept {
-        if (a.size() != b.size()) {
-            return false;
-        }
-        for (std::size_t i = 0; i < a.size(); ++i) {
-            if (ascii_lower(a[i]) != ascii_lower(b[i])) {
-                return false;
-            }
-        }
-        return true;
+        return cppwheels::ascii_iequals(a, b);
     }
 
     static constexpr std::string_view trim_lws(std::string_view sv) noexcept {

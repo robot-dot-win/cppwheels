@@ -131,8 +131,7 @@ public:
     {
         auto s = getStr(section, key);
         if (s.empty()) return def;
-        const std::string lower = lcases(s);
-        return lower == "yes" || lower == "true" || lower == "on";
+        return ascii_iequals(s, "yes") || ascii_iequals(s, "true") || ascii_iequals(s, "on");
     }
 
     [[nodiscard]]

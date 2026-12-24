@@ -35,7 +35,7 @@ cppwheels/
 
 | Header | Scope |
 | --- | --- |
-| `strext.hpp` | String trimming, case conversion, splitting (`splits`, `splitsv`), delimiter caching (`splitiv`), replacement (`replall`), password generation and validation |
+| `strext.hpp` | String trimming, ASCII case conversion and case-insensitive comparison (`ascii_iequals`), splitting (`splits`, `splitsv`), delimiter caching (`splitiv`), replacement (`replall`), password generation and validation |
 | `strjoin.hpp` | Lazy, zero-copy joining of string containers, dispatching to `std::views::join_with` when available |
 | `utf8ext.hpp` | UTF-8/16/32 conversion, UTF-8 validation and BOM handling, Windows wide/ANSI code page bridges |
 | `algext.hpp` | Generic container algorithms: membership, difference (`subContainer`), union, and node-based transfer (`mvtoContainer`) |
@@ -65,6 +65,11 @@ namespace:
 cppwheels::ip4 address("192.168.1.1");
 const auto tokens = cppwheels::splits("a, b, c", ',',
                                       cppwheels::split_option::trim);
+
+// Locale-independent, UTF-8 safe ASCII comparison and case conversion.
+if (cppwheels::ascii_iequals("Content-Type", "content-type")) {
+    const std::string lower = cppwheels::ascii_lower("HELLO"); // "hello"
+}
 ```
 
 5. CMake Integration

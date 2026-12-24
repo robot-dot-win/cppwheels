@@ -23,6 +23,7 @@
 #include <memory>
 #include <ranges>
 #include <cctype>
+#include <cstddef>
 #include <cstdint>
 #include <iomanip>  // std::quoted
 #include <version>  // __cpp_lib_* feature-test macros
@@ -98,6 +99,46 @@ inline void fmt_char(std::string& dest, hex_width width, char c)
 }
 #endif
 
+// Deduce the character type of any string-like type convertible to one of
+// the standard basic_string_view specializations. Returns void for
+// unsupported types, including nullptr_t.
+template <typename T>
+constexpr auto deduce_char_type() {
+    using D = std::remove_cvref_t<T>;
+    if constexpr (std::is_void_v<D> || std::is_null_pointer_v<D>) {
+        return;
+    } else if constexpr (std::convertible_to<const D&, std::string_view>) {
+        return char{};
+    } else if constexpr (std::convertible_to<const D&, std::u8string_view>) {
+        return char8_t{};
+    } else if constexpr (std::convertible_to<const D&, std::u16string_view>) {
+        return char16_t{};
+    } else if constexpr (std::convertible_to<const D&, std::u32string_view>) {
+        return char32_t{};
+    } else if constexpr (std::convertible_to<const D&, std::wstring_view>) {
+        return wchar_t{};
+    } else {
+        return;
+    }
+}
+
+template <typename T>
+using string_char_t = decltype(deduce_char_type<T>());
+
+// Converts any supported string-like input to std::basic_string_view.
+// Runtime null pointers safely map to an empty view.
+template <typename T>
+[[nodiscard]] constexpr auto to_string_view(const T& s) noexcept
+    -> std::basic_string_view<string_char_t<T>> {
+    using CharT = string_char_t<T>;
+    if constexpr (std::is_pointer_v<std::remove_cvref_t<T>>) {
+        return s ? std::basic_string_view<CharT>(s)
+                 : std::basic_string_view<CharT>{};
+    } else {
+        return s;
+    }
+}
+
 } // namespace detail
 
 //------------------------------------------------------------------------
@@ -141,6 +182,108 @@ inline std::string  lcases (std::string_view src) noexcept { std::string dst{}; 
 inline std::string  ucases (std::string_view src) noexcept { std::string dst{}; dst.resize(src.size()); std::transform(src.cbegin(), src.cend(), dst.begin(), [](unsigned char c) noexcept -> char { return static_cast<char>(std::toupper(c)); }); return dst; }
 inline std::string& lcaserf(std::string& str) noexcept { std::transform(str.begin(), str.end(), str.begin(), [](unsigned char c) -> char {return static_cast<char>(std::tolower(c));}); return str; }
 inline std::string& ucaserf(std::string& str) noexcept { std::transform(str.begin(), str.end(), str.begin(), [](unsigned char c) -> char {return static_cast<char>(std::toupper(c));}); return str; }
+
+//------------------------------------------------------------------------------------------------
+// Locale-independent ASCII case conversion and comparison.
+// Only [A-Z]/[a-z] are touched; high-bit bytes of UTF-8 multibyte sequences
+// remain unchanged, so every helper is safe to use on UTF-8 text.
+//------------------------------------------------------------------------------------------------
+
+// Matches standard character types plus signed/unsigned char (excludes bool and integers).
+template <typename T>
+concept ascii_char =
+    std::same_as<std::remove_cv_t<T>, char> ||
+    std::same_as<std::remove_cv_t<T>, signed char> ||
+    std::same_as<std::remove_cv_t<T>, unsigned char> ||
+    std::same_as<std::remove_cv_t<T>, wchar_t> ||
+    std::same_as<std::remove_cv_t<T>, char8_t> ||
+    std::same_as<std::remove_cv_t<T>, char16_t> ||
+    std::same_as<std::remove_cv_t<T>, char32_t>;
+
+// Matches string-like types convertible to std::basic_string_view<CharT>
+// (rejects nullptr at compile time to avoid undefined behavior in C++20).
+template <typename T>
+concept ascii_string_like = !std::is_void_v<detail::string_char_t<T>>;
+
+// Matches mutable contiguous character buffers (e.g. std::string, std::span<char>, std::vector<char>).
+// Excludes raw C arrays to avoid iterating over uninitialized trailing bytes.
+template <typename T>
+concept mutable_ascii_string =
+    !std::is_array_v<std::remove_reference_t<T>> &&
+    std::ranges::contiguous_range<T> &&
+    ascii_char<std::ranges::range_value_t<T>> &&
+    !std::is_const_v<std::remove_reference_t<std::ranges::range_reference_t<T>>>;
+
+// --- Single-character ASCII case conversion (locale-independent, UTF-8 safe) ---
+
+template <ascii_char CharT>
+[[nodiscard]] constexpr CharT ascii_lower(CharT c) noexcept {
+    return (c >= CharT{'A'} && c <= CharT{'Z'})
+               ? static_cast<CharT>(c + CharT{'a' - 'A'})
+               : c;
+}
+
+template <ascii_char CharT>
+[[nodiscard]] constexpr CharT ascii_upper(CharT c) noexcept {
+    return (c >= CharT{'a'} && c <= CharT{'z'})
+               ? static_cast<CharT>(c - CharT{'a' - 'A'})
+               : c;
+}
+
+// --- In-place ASCII case conversion (zero allocation) ---
+
+template <mutable_ascii_string S>
+constexpr void ascii_lower_inplace(S& s) noexcept {
+    for (auto& c : s) {
+        c = ascii_lower(c);
+    }
+}
+
+template <mutable_ascii_string S>
+constexpr void ascii_upper_inplace(S& s) noexcept {
+    for (auto& c : s) {
+        c = ascii_upper(c);
+    }
+}
+
+// --- Returning ASCII case conversion ---
+// Kept inline (non-constexpr) for GCC 11 libstdc++ compatibility.
+
+template <ascii_string_like S>
+[[nodiscard]] inline auto ascii_lower(const S& s)
+    -> std::basic_string<detail::string_char_t<S>> {
+    using CharT = detail::string_char_t<S>;
+    std::basic_string<CharT> out(detail::to_string_view(s));
+    ascii_lower_inplace(out);
+    return out;
+}
+
+template <ascii_string_like S>
+[[nodiscard]] inline auto ascii_upper(const S& s)
+    -> std::basic_string<detail::string_char_t<S>> {
+    using CharT = detail::string_char_t<S>;
+    std::basic_string<CharT> out(detail::to_string_view(s));
+    ascii_upper_inplace(out);
+    return out;
+}
+
+// --- Heterogeneous ASCII case-insensitive equality ---
+
+template <ascii_string_like A, ascii_string_like B>
+    requires std::same_as<detail::string_char_t<A>, detail::string_char_t<B>>
+[[nodiscard]] constexpr bool ascii_iequals(const A& a, const B& b) noexcept {
+    const auto sa = detail::to_string_view(a);
+    const auto sb = detail::to_string_view(b);
+    if (sa.size() != sb.size()) {
+        return false;
+    }
+    for (std::size_t i = 0; i < sa.size(); ++i) {
+        if (ascii_lower(sa[i]) != ascii_lower(sb[i])) {
+            return false;
+        }
+    }
+    return true;
+}
 
 //------------------------------------------------------------------------------------------------
 // Split options. Multiple options are combined with operator|.
